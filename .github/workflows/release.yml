@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, must equal manifest.json version (e.g. 1.0.0)"
+        required: true
+        default: "1.0.0"
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # the tests run .ts files directly, which needs Node 22.18+
+          node-version: "24.x"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Check tag matches manifest version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./manifest.json').version")
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if [ "$VERSION" != "$TAG" ]; then
+            echo "::error::tag '$TAG' does not match manifest.json version '$VERSION'"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: ${{ steps.version.outputs.tag }}
+          fail_on_unmatched_files: true
+          body: |
+            ## Canvas Image Quick Rename ${{ steps.version.outputs.tag }}
+
+            Select an image node in a Canvas and press **F2** to rename it — the timestamp
+            from Snipaste / `Pasted image` / Snipping Tool / WeChat / QQ names is parsed and
+            pre-filled, and every link in the vault is updated.
+
+            ### What's in this release
+
+            - F2 renames the selected image node in a Canvas; left untouched when the focus is
+              outside a Canvas or the selection is not a single image node
+            - Right-click menu entry and a command palette command
+            - Renames go through `fileManager.renameFile`, so embeds in notes and other
+              Canvas files are updated too
+            - Name validation for Windows/macOS rules (device names, trailing dots,
+              case-insensitive collisions, path length)
+
+            ### Install
+
+            Copy `main.js`, `manifest.json` and `styles.css` into
+            `<vault>/.obsidian/plugins/canvas-image-quick-rename/` and enable the plugin,
+            or install it from the community plugin browser.
+
+            Build provenance: `gh attestation verify main.js --repo XTESLA369/canvas-image-quick-rename`
+          files: |
+            main.js
+            manifest.json
+            styles.css

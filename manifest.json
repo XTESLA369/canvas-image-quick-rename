@@ -1,0 +1,10 @@
+{
+	"id": "canvas-image-quick-rename",
+	"name": "Canvas Image Quick Rename",
+	"version": "1.0.0",
+	"minAppVersion": "1.5.0",
+	"description": "Rename image nodes right inside Canvas: select an image and press F2 to give a Snipaste or pasted screenshot a proper name, with every link updated.",
+	"author": "XTESLA369",
+	"authorUrl": "https://github.com/XTESLA369",
+	"isDesktopOnly": false
+}
